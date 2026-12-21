@@ -6,6 +6,8 @@ const checks = [
   ['Metodología', '/estadisticas/v4.0/metodologia/1'],
   ['Divisas', '/estadisticascambiarias/v1.0/Maestros/Divisas'],
   ['Cotizaciones del día', '/estadisticascambiarias/v1.0/Cotizaciones'],
+  ['Balance cambiario', '/indicadorescambiarios/v1/balance?periodo=202401'],
+  ['Maestro de sectores', '/indicadorescambiarios/v1/sectores/maestro'],
   ['Evolución del dólar', '/estadisticascambiarias/v1.0/Cotizaciones/USD?limit=11']
 ];
 let failed = 0;

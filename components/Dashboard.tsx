@@ -9,6 +9,7 @@ import Explorer from './Explorer';
 import Breakdown, { BAR_VIEWS, type BarView } from './Breakdown';
 import Compare from './Compare';
 import Lab from './Lab';
+import Cambiarios from './Cambiarios';
 import ThemeSwitch from './ThemeSwitch';
 import { fmt } from './common';
 
@@ -21,6 +22,7 @@ const HEADINGS: Record<View, [string, string]> = {
   dictionary: ['Catálogo de variables', 'Todas las variables publicadas por las APIs del BCRA.']
 };
 const BARS = 'Comparaciones en barras';
+const FX_FLOWS = 'Mercado de cambios (sector externo)';
 const PAGE = 80;
 const MAIN = 'Principales Variables';
 
@@ -115,14 +117,16 @@ export default function Dashboard() {
               {view === 'series' && (
                 <>
                   <div className="tabs">
-                    {[...categories, BARS, 'Todas'].map(c => (
+                    {[...categories, BARS, FX_FLOWS, 'Todas'].map(c => (
                       <button key={c} className={category === c ? 'tab active' : 'tab'} onClick={() => {
                         setCategory(c); setText(''); setShown(PAGE);
+                        if (c === FX_FLOWS) return;
                         const first = c === BARS ? BAR_VIEWS[0].id : variables.find(v => v.categoria === c)?.id;
                         if (first) setSelected(first);
                       }}>{c}</button>
                     ))}
                   </div>
+                  {category === FX_FLOWS ? <Cambiarios version={version} /> : (
                   <div className="workspace">
                     <div className="dataset-list">
                       <div className="list-title">{category === BARS && !debounced ? 'VISTAS' : 'VARIABLES'}</div>
@@ -146,6 +150,7 @@ export default function Dashboard() {
                       : variable ? <Explorer key={variable.id} variable={variable} version={version} />
                       : <div className="chart-empty">Elegí una variable de la lista.</div>}
                   </div>
+                  )}
                 </>
               )}
             </>
@@ -158,7 +163,7 @@ export default function Dashboard() {
           <p>Saldos: se toman a fin de período. Flujos: se suman. Tasas y precios: se promedian. En tasas y porcentajes las comparaciones son diferencias en puntos porcentuales. Los datos diarios recientes del BCRA son provisorios y pueden revisarse.</p>
           <p>Las variaciones mensuales e interanuales comparan contra la misma fecha un mes o un año antes (o el último día hábil anterior). Términos reales: CER (diario) o IPC nacional (mensual). Dólares: tipo de cambio mayorista del día o del hábil anterior.</p>
         </section>
-        <footer>Fuente: elaboración propia con base en datos del <a href="https://www.bcra.gob.ar/" target="_blank" rel="noreferrer">Banco Central de la República Argentina</a>. <span>Series BCRA · EconSur · Versión 1.0</span></footer>
+        <footer>Fuente: elaboración propia con base en datos del <a href="https://www.bcra.gob.ar/" target="_blank" rel="noreferrer">Banco Central de la República Argentina</a>. <span>Series BCRA · EconSur · Versión 1.1</span></footer>
       </section>
     </main>
   );

@@ -26,6 +26,7 @@ Tablero con las estadísticas monetarias, financieras y cambiarias del BCRA, con
 |---|---|
 | Panel de indicadores | Reservas, dólar mayorista y minorista, base monetaria, M2, depósitos, préstamos, BADLAR, TAMAR, inflación y UVA |
 | Explorador | Todas las variables monetarias y las cotizaciones por moneda, con buscador, metodología del BCRA, gráfico, tabla, CSV y Excel |
+| Mercado de cambios (sector externo) | API de Indicadores Cambiarios: balance cambiario, operaciones del mercado y datos por sector, mensuales desde 2003. Gráfico por concepto (monto, acumulado 12 meses o del año, variación interanual), frecuencia trimestral o anual y apertura en barras |
 | Comparaciones en barras | Factores de la base monetaria y de las reservas; préstamos y depósitos; variación por moneda |
 | Comparador | Saldos y precios en base 100, nominales o reales |
 | Laboratorio | Hasta 6 series: ajuste (IPC, CER, dólares), frecuencia, X-13, promedio móvil, variaciones, índices y doble eje |
@@ -52,9 +53,14 @@ Gráficos: 9 tipos por serie, etiquetas de último, máximo y mínimo, y PNG par
 
 - `https://api.bcra.gob.ar/estadisticas/v4.0/monetarias` (y `/metodologia`)
 - `https://api.bcra.gob.ar/estadisticascambiarias/v1.0`
+- `https://api.bcra.gob.ar/indicadorescambiarios/v1` (`balance`, `mercado`, `sectores`, `concepto`)
 - `https://apis.datos.gob.ar/series/api/series` (solo IPC)
 
 La app consulta desde el servidor y guarda las respuestas entre 30 minutos y 1 hora. Si el BCRA no entrega el listado de variables, usa `data/bcra_variables_catalog.json` (foto del 7/3/2026).
+
+## Nota sobre el mercado de cambios
+
+La especificación de la API no declara la unidad de los montos; la app los rotula como millones de US$. Conviene confirmarlo contra la publicación del BCRA. La primera consulta recorre el historial mes a mes y puede tardar unos segundos; después queda en caché.
 
 ## Posibles problemas
 

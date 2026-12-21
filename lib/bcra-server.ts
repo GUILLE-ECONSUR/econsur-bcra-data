@@ -8,6 +8,7 @@ import { certificateChain } from './tls-chain';
 const BASE = process.env.BCRA_BASE_URL || 'https://api.bcra.gob.ar';
 export const MONETARIAS = `${BASE}/estadisticas/v4.0`;
 export const CAMBIARIAS = `${BASE}/estadisticascambiarias/v1.0`;
+export const INDICADORES = `${BASE}/indicadorescambiarios/v1`;
 
 export class BcraError extends Error {
   constructor(message: string, public status = 502) { super(message); }
@@ -56,7 +57,7 @@ export async function bcraGet(url: string, params: Record<string, string | numbe
       let json: any = null;
       try { json = JSON.parse(body); } catch {}
       if (status === 200 && json) return json;
-      const detail = json?.errorMessages?.join('; ') || body.slice(0, 200);
+      const detail = json?.errorMessages?.join('; ') || json?.Mensaje || json?.mensaje || body.slice(0, 200);
       if (status === 400 || status === 404) throw new BcraError(`La API del BCRA respondió ${status}. ${detail}`, status);
       last = `Error ${status} de la API del BCRA. ${detail}`;
     } catch (error) {
