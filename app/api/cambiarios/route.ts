@@ -7,17 +7,19 @@ export const maxDuration = 60;
 
 const PATHS: Record<string, string> = { balance: 'balance', mercado: 'mercado', sectores: 'sectores' };
 const MAX_MONTHS = 24;
+// Balance y mercado se publican en millones de US$; la vista por sector, en US$ (se verificó con la cifra de un mes). Se normaliza todo a millones.
+const SCALE: Record<string, number> = { balance: 1, mercado: 1, sectores: 1e6 };
 
 type Row = { c: number; d: string; m: number; p: number | null; s?: number };
 
 /** Aplana el árbol de conceptos de un período: una fila por nodo, con su concepto padre. */
-function flatten(nodes: any[] | null | undefined, parent: number | null, out: Row[], sector?: number) {
+function flatten(nodes: any[] | null | undefined, parent: number | null, out: Row[], scale: number, sector?: number) {
   for (const n of nodes ?? []) {
-    const row: Row = { c: Number(n.codigo), d: String(n['descripción'] ?? n.descripcion ?? '').trim(), m: Number(n.monto), p: parent };
+    const row: Row = { c: Number(n.codigo), d: String(n['descripción'] ?? n.descripcion ?? '').trim(), m: Number(n.monto) / scale, p: parent };
     if (n.sector !== undefined) row.s = Number(n.sector);
     else if (sector !== undefined) row.s = sector;
     if (Number.isFinite(row.c) && Number.isFinite(row.m)) out.push(row);
-    flatten(n.hijos, row.c, out, row.s);
+    flatten(n.hijos, row.c, out, scale, row.s);
   }
 }
 
@@ -48,8 +50,8 @@ export async function GET(req: NextRequest) {
         try {
           const response = await bcraGet(`${INDICADORES}/${PATHS[view]}`, { periodo: period }, 2);
           const rows: Row[] = [];
-          if (view === 'sectores') for (const block of Array.isArray(response) ? response : [response]) flatten(block?.Sectores ?? block?.sectores, null, rows);
-          else flatten(response?.rubros, null, rows);
+          if (view === 'sectores') for (const block of Array.isArray(response) ? response : [response]) flatten(block?.Sectores ?? block?.sectores, null, rows, SCALE[view]);
+          else flatten(response?.rubros, null, rows, SCALE[view]);
           // El BCRA devuelve ceros en los meses todavía no cargados: se descartan.
           if (rows.some(r => r.m !== 0)) data[period] = rows;
           else omitted.push({ p: period, why: rows.length ? 'todos los montos en cero' : 'sin datos' });
