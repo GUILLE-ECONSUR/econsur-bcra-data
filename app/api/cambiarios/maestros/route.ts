@@ -1,20 +1,18 @@
 import { bcraGet, INDICADORES } from '@/lib/bcra-server';
-import { handle, json } from '@/lib/api';
+import { json } from '@/lib/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Maestros de conceptos y de sectores. */
+/** Maestros de conceptos y de sectores. Si el BCRA falla, se devuelven vacíos: la app sigue funcionando. */
 export async function GET() {
-  try {
-    const [concepts, sectors] = await Promise.all([bcraGet(`${INDICADORES}/concepto`), bcraGet(`${INDICADORES}/sectores/maestro`)]);
-    const groups = (concepts.conceptos ?? []).map((g: any) => ({
-      tipo: String(g.tipo ?? '').trim(),
-      items: (g.items ?? []).map((i: any) => ({ id: Number(i.id), descripcion: String(i.descripcion ?? '').trim() }))
-    }));
-    const list = (Array.isArray(sectors) ? sectors : sectors.results ?? []).map((s: any) => ({ codigo: Number(s.codigo), descripcion: String(s.descripcion ?? '').trim() }));
-    return json({ groups, sectors: list }, 86400);
-  } catch (error) {
-    return handle(error);
-  }
+  const [concepts, sectors] = await Promise.allSettled([bcraGet(`${INDICADORES}/concepto`, {}, 1), bcraGet(`${INDICADORES}/sectores/maestro`, {}, 1)]);
+  const groups = concepts.status === 'fulfilled' ? (concepts.value.conceptos ?? []).map((g: any) => ({
+    tipo: String(g.tipo ?? '').trim(),
+    items: (g.items ?? []).map((i: any) => ({ id: Number(i.id), descripcion: String(i.descripcion ?? '').trim() }))
+  })) : [];
+  const raw = sectors.status === 'fulfilled' ? (Array.isArray(sectors.value) ? sectors.value : sectors.value.results ?? []) : [];
+  const list = raw.map((s: any) => ({ codigo: Number(s.codigo), descripcion: String(s.descripcion ?? '').trim() }));
+  const ok = concepts.status === 'fulfilled' && sectors.status === 'fulfilled';
+  return json({ groups, sectors: list }, ok ? 86400 : 60);
 }

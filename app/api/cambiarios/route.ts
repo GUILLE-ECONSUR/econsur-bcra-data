@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
   try {
     const data: Record<string, Row[]> = {};
     const failed: string[] = [];
+    const omitted: { p: string; why: string }[] = [];
     const now = new Date();
     const current = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
     for (let i = 0; i < list.length; i += 4) {
@@ -51,17 +52,19 @@ export async function GET(req: NextRequest) {
           else flatten(response?.rubros, null, rows);
           // El BCRA devuelve ceros en los meses todavía no cargados: se descartan.
           if (rows.some(r => r.m !== 0)) data[period] = rows;
+          else omitted.push({ p: period, why: rows.length ? 'todos los montos en cero' : 'sin datos' });
         } catch (error) {
           // Un mes sin publicar (400/404) se omite. Otros errores (p. ej. 500) también,
           // pero se informan para que el tablero avise que falta ese mes.
           if (!(error instanceof BcraError)) throw error;
           if (![400, 404].includes(error.status)) failed.push(period);
+          else omitted.push({ p: period, why: error.message.slice(0, 160) });
         }
       }));
     }
     // Los años cerrados no cambian; el año en curso se refresca cada hora.
     const closed = to < `${new Date().getFullYear() - 1}12` && !failed.length;
-    return json({ data, failed }, failed.length ? 60 : closed ? 86400 : 3600);
+    return json({ data, failed, omitted }, failed.length ? 60 : closed ? 86400 : 3600);
   } catch (error) {
     return handle(error);
   }
