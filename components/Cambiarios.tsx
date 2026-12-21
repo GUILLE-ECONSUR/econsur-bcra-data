@@ -48,8 +48,12 @@ export default function Cambiarios({ version }: { version: number }) {
   const history = useAsync(`cambiarios:${view}:${version}`, () => loadHistory(view));
   const data: Data = history.data?.data ?? {};
   const failed = history.data?.failed ?? [];
+  // Meses posteriores al último con datos que el BCRA no entregó (o entregó en cero): sirve para entender por qué falta el más reciente.
+  const latest = Object.keys(data).sort().at(-1) ?? '';
+  const pending = (history.data?.omitted ?? []).filter(o => o.p > latest).sort((a, b) => (a.p < b.p ? -1 : 1)).slice(0, 3);
   const sectorNames = new Map((maestros.data?.sectors ?? []).map(s => [s.codigo, s.descripcion]));
-  const sectorList = view === 'sectores' ? (maestros.data?.sectors ?? []) : [];
+  const fromData = [...new Set(Object.values(data).flat().map(r => r.s).filter((s): s is number => s !== undefined))].sort((a, b) => a - b).map(c => ({ codigo: c, descripcion: sectorNames.get(c) ?? `Sector ${c}` }));
+  const sectorList = view === 'sectores' ? (maestros.data?.sectors?.length ? maestros.data.sectors : fromData) : [];
   const activeSector = view === 'sectores' ? sector ?? sectorList[0]?.codigo : undefined;
   const all = history.data?.data ? nodes(data, sectorNames, activeSector) : [];
   const words = normalize(text).split(/\s+/).filter(Boolean);
@@ -103,8 +107,9 @@ export default function Cambiarios({ version }: { version: number }) {
           <button className="download" disabled={!exportRows.length} onClick={() => downloadExcel(`econsur-bcra-cambiarios-${view}`, ['fecha', ...columns], exportRows)}><FileSpreadsheet size={14} /> Excel</button>
         </div>
       </div>
-      {(history.error || maestros.error) && <div className="notice error"><strong>No se pudo consultar.</strong><span>{history.error || maestros.error}</span></div>}
+      {history.error && <div className="notice error"><strong>No se pudo consultar.</strong><span>{history.error}</span></div>}
       {!!failed.length && <div className="notice">El BCRA devolvió error en {failed.length} mes(es): {failed.slice(0, 6).map(p => `${p.slice(4)}/${p.slice(0, 4)}`).join(', ')}{failed.length > 6 ? '…' : ''}. Quedan sin dato en el gráfico; apretá “Actualizar” para reintentar.</div>}
+      {!!pending.length && <div className="notice">Meses posteriores sin datos del BCRA: {pending.map(o => `${o.p.slice(4)}/${o.p.slice(0, 4)} (${o.why})`).join('; ')}.</div>}
       <div className="compare-instructions"><Info size={16} /><span>Los montos son flujos mensuales: al pasar a trimestral o anual se suman. Entre los conceptos hay totales y subtotales; no los sumes con sus componentes.</span></div>
 
       <div className="filters">
