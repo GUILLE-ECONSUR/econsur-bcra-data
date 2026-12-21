@@ -163,7 +163,7 @@ export default function Dashboard() {
           <p>Saldos: se toman a fin de período. Flujos: se suman. Tasas y precios: se promedian. En tasas y porcentajes las comparaciones son diferencias en puntos porcentuales. Los datos diarios recientes del BCRA son provisorios y pueden revisarse.</p>
           <p>Las variaciones mensuales e interanuales comparan contra la misma fecha un mes o un año antes (o el último día hábil anterior). Términos reales: CER (diario) o IPC nacional (mensual). Dólares: tipo de cambio mayorista del día o del hábil anterior.</p>
         </section>
-        <footer>Fuente: elaboración propia con base en datos del <a href="https://www.bcra.gob.ar/" target="_blank" rel="noreferrer">Banco Central de la República Argentina</a>. <span>Series BCRA · EconSur · Versión 1.1</span></footer>
+        <footer>Fuente: elaboración propia con base en datos del <a href="https://www.bcra.gob.ar/" target="_blank" rel="noreferrer">Banco Central de la República Argentina</a>. <span>Series BCRA · EconSur · Versión 1.1.1</span></footer>
       </section>
     </main>
   );

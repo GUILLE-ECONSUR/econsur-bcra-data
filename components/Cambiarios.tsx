@@ -46,11 +46,12 @@ export default function Cambiarios({ version }: { version: number }) {
 
   const maestros = useAsync(`cambiarios-maestros:${version}`, () => loadMaestros());
   const history = useAsync(`cambiarios:${view}:${version}`, () => loadHistory(view));
-  const data: Data = history.data ?? {};
+  const data: Data = history.data?.data ?? {};
+  const failed = history.data?.failed ?? [];
   const sectorNames = new Map((maestros.data?.sectors ?? []).map(s => [s.codigo, s.descripcion]));
   const sectorList = view === 'sectores' ? (maestros.data?.sectors ?? []) : [];
   const activeSector = view === 'sectores' ? sector ?? sectorList[0]?.codigo : undefined;
-  const all = history.data ? nodes(data, sectorNames, activeSector) : [];
+  const all = history.data?.data ? nodes(data, sectorNames, activeSector) : [];
   const words = normalize(text).split(/\s+/).filter(Boolean);
   const found = words.length ? all.filter(n => words.every(w => normalize(n.label).includes(w))) : all;
   const chosen = picked.filter(k => all.some(n => n.key === k)).length ? picked.filter(k => all.some(n => n.key === k)) : all[0] ? [all[0].key] : [];
@@ -103,6 +104,7 @@ export default function Cambiarios({ version }: { version: number }) {
         </div>
       </div>
       {(history.error || maestros.error) && <div className="notice error"><strong>No se pudo consultar.</strong><span>{history.error || maestros.error}</span></div>}
+      {!!failed.length && <div className="notice">El BCRA devolvió error en {failed.length} mes(es): {failed.slice(0, 6).map(p => `${p.slice(4)}/${p.slice(0, 4)}`).join(', ')}{failed.length > 6 ? '…' : ''}. Quedan sin dato en el gráfico; apretá “Actualizar” para reintentar.</div>}
       <div className="compare-instructions"><Info size={16} /><span>Los montos son flujos mensuales: al pasar a trimestral o anual se suman. Entre los conceptos hay totales y subtotales; no los sumes con sus componentes.</span></div>
 
       <div className="filters">

@@ -21,16 +21,17 @@ export const loadMaestros = () => cached<Maestros>('/api/cambiarios/maestros');
 const FIRST_YEAR = 2003;
 
 /** Todo el historial, en tramos de un año que se piden en paralelo y se guardan en caché. */
-export async function loadHistory(view: View): Promise<Data> {
+export async function loadHistory(view: View): Promise<{ data: Data; failed: string[] }> {
   const now = new Date();
   const years = Array.from({ length: now.getFullYear() - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
   const data: Data = {};
+  const failed: string[] = [];
   for (let i = 0; i < years.length; i += 3) {
     const chunks = await Promise.all(years.slice(i, i + 3).map(y =>
-      cached<{ data: Data }>(`/api/cambiarios?vista=${view}&desde=${y}01&hasta=${y}12`)));
-    for (const chunk of chunks) Object.assign(data, chunk.data);
+      cached<{ data: Data; failed?: string[] }>(`/api/cambiarios?vista=${view}&desde=${y}01&hasta=${y}12`)));
+    for (const chunk of chunks) { Object.assign(data, chunk.data); failed.push(...(chunk.failed ?? [])); }
   }
-  return data;
+  return { data, failed };
 }
 
 export type Node = { key: string; c: number; s?: number; label: string; depth: number; parent: string | null; leaf: boolean };

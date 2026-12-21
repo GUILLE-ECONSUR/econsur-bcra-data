@@ -35,27 +35,33 @@ export async function GET(req: NextRequest) {
   const to = req.nextUrl.searchParams.get('hasta') ?? from;
   if (!PATHS[view]) return fail(400, 'Vista no válida.');
   if (!/^(19|20)\d{2}(0[1-9]|1[0-2])$/.test(from) || !/^(19|20)\d{2}(0[1-9]|1[0-2])$/.test(to) || to < from) return fail(400, 'Período no válido (AAAAMM).');
-  const list = months(from, to);
+  const list = months(from, to).filter(p => p <= `${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}`);
   if (list.length > MAX_MONTHS) return fail(400, `Máximo ${MAX_MONTHS} meses por consulta.`);
   try {
     const data: Record<string, Row[]> = {};
+    const failed: string[] = [];
+    const now = new Date();
+    const current = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
     for (let i = 0; i < list.length; i += 4) {
       await Promise.all(list.slice(i, i + 4).map(async period => {
         try {
-          const response = await bcraGet(`${INDICADORES}/${PATHS[view]}`, { periodo: period }, 1);
+          const response = await bcraGet(`${INDICADORES}/${PATHS[view]}`, { periodo: period }, 2);
           const rows: Row[] = [];
           if (view === 'sectores') for (const block of Array.isArray(response) ? response : [response]) flatten(block?.Sectores ?? block?.sectores, null, rows);
           else flatten(response?.rubros, null, rows);
-          if (rows.length) data[period] = rows;
+          // El BCRA devuelve ceros en los meses todavía no cargados: se descartan.
+          if (rows.some(r => r.m !== 0)) data[period] = rows;
         } catch (error) {
-          // Un mes todavía no publicado devuelve 400/404: no es un error del tramo.
-          if (!(error instanceof BcraError) || ![400, 404].includes(error.status)) throw error;
+          // Un mes sin publicar (400/404) se omite. Otros errores (p. ej. 500) también,
+          // pero se informan para que el tablero avise que falta ese mes.
+          if (!(error instanceof BcraError)) throw error;
+          if (![400, 404].includes(error.status)) failed.push(period);
         }
       }));
     }
     // Los años cerrados no cambian; el año en curso se refresca cada hora.
-    const closed = to < `${new Date().getFullYear() - 1}12`;
-    return json({ data }, closed ? 86400 : 3600);
+    const closed = to < `${new Date().getFullYear() - 1}12` && !failed.length;
+    return json({ data, failed }, failed.length ? 60 : closed ? 86400 : 3600);
   } catch (error) {
     return handle(error);
   }
