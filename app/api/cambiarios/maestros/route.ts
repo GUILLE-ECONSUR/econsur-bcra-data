@@ -14,8 +14,12 @@ export async function GET(req: Request) {
     tipo: String(g.tipo ?? '').trim(),
     items: (g.items ?? []).map((i: any) => ({ id: Number(i.id), descripcion: String(i.descripcion ?? '').trim() }))
   })) : [];
-  const raw = sectors.status === 'fulfilled' ? (Array.isArray(sectors.value) ? sectors.value : sectors.value.results ?? []) : [];
-  const list = raw.map((s: any) => ({ codigo: Number(s.codigo), descripcion: String(s.descripcion ?? '').trim() }));
-  const ok = concepts.status === 'fulfilled' && sectors.status === 'fulfilled';
+  // La lista puede venir suelta o dentro de una propiedad (results, sectores, etc.).
+  const value: any = sectors.status === 'fulfilled' ? sectors.value : [];
+  const raw: any[] = Array.isArray(value) ? value : (Object.values(value ?? {}).find(Array.isArray) as any[] | undefined) ?? [];
+  const list = raw
+    .map((s: any) => ({ codigo: Number(s.codigo ?? s.sector ?? s.id), descripcion: String(s.descripcion ?? s['descripción'] ?? s.nombre ?? s.denominacion ?? '').trim() }))
+    .filter(s => Number.isFinite(s.codigo) && s.descripcion);
+  const ok = concepts.status === 'fulfilled' && list.length > 0;
   return json({ groups, sectors: list }, ok ? 86400 : 60);
 }
