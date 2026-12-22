@@ -48,7 +48,7 @@ export default function Dashboard() {
     return !h;
   });
 
-  const catalog = useAsync(`catalog:${version}`, loadCatalog);
+  const catalog = useAsync('catalog', loadCatalog, version);
   // Mientras se actualiza se sigue mostrando el catálogo anterior.
   const [last, setLast] = useState<Awaited<ReturnType<typeof loadCatalog>>>();
   useEffect(() => { if (catalog.data) setLast(catalog.data); }, [catalog.data]);

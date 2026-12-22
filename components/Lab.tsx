@@ -36,7 +36,7 @@ function restore(variables: Variable[]): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE) ?? 'null');
     if (!saved?.specs) return EMPTY;
-    return { ...EMPTY, ...saved, specs: saved.specs.filter((s: Spec) => variables.some(v => v.id === s.id)) };
+    return { ...EMPTY, ...saved, specs: saved.specs.filter((s: Spec) => typeof s?.id === 'string') };
   } catch {
     return EMPTY;
   }
@@ -55,15 +55,18 @@ function Workbench({ variables, state, setState, version }: { variables: Variabl
   const { settings, range } = state;
   const byId = new Map(variables.map(v => [v.id, v]));
   const specs = state.specs.filter(s => byId.has(s.id));
-  const patch = (key: string, change: Partial<LabSpec>) => setState({ ...state, specs: specs.map(s => (s.key === key ? { ...s, ...change } : s)) });
-  const set = (change: Partial<Settings>) => setState({ ...state, settings: { ...settings, ...change } });
+  // Las series que hoy no están en el catálogo se conservan guardadas.
+  const unavailable = state.specs.filter(s => !byId.has(s.id));
+  const update = (next: Saved) => setState({ ...next, specs: [...next.specs, ...unavailable] });
+  const patch = (key: string, change: Partial<LabSpec>) => update({ ...state, specs: specs.map(s => (s.key === key ? { ...s, ...change } : s)) });
+  const set = (change: Partial<Settings>) => update({ ...state, settings: { ...settings, ...change } });
   const freeColor = () => COLORS.findIndex((_, i) => !specs.some(s => s.color === i));
-  const add = (id: string) => setState({ ...state, specs: [...specs, make(freeColor(), id)] });
+  const add = (id: string) => update({ ...state, specs: [...specs, make(freeColor(), id)] });
 
   // El tipo de gráfico y el color no cambian los cálculos.
   const identity = JSON.stringify([specs.map(({ style, color, ...s }) => s), settings]);
-  const built = useAsync(specs.length ? `lab:${version}:${identity}` : '', () =>
-    Promise.all(specs.map(s => buildSeries(byId.get(s.id)!, s, settings))));
+  const built = useAsync(specs.length ? `lab:${identity}` : '', () =>
+    Promise.all(specs.map(s => buildSeries(byId.get(s.id)!, s, settings))), version);
 
   const complete = built.data?.length === specs.length ? built.data : undefined;
   const lastDate = complete?.map(r => r.series.points.at(-1)?.d ?? '').sort().at(-1);
@@ -95,10 +98,12 @@ function Workbench({ variables, state, setState, version }: { variables: Variabl
         {!!specs.length && <button className="clear-filters" onClick={() => setState(EMPTY)}>Vaciar</button>}
       </div>
 
+      {!!unavailable.length && <div className="notice">{unavailable.length} serie(s) guardada(s) no están disponibles en este momento. Se conservan y volverán a aparecer.</div>}
+
       <div className="lab-block">
         <h3>1. Elegí las series (hasta {MAX})</h3>
         <VariablePicker variables={variables} selected={specs.map(s => s.id)} max={MAX}
-          onPick={id => (specs.some(s => s.id === id) ? setState({ ...state, specs: specs.filter(s => s.id !== id) }) : add(id))} />
+          onPick={id => (specs.some(s => s.id === id) ? update({ ...state, specs: specs.filter(s => s.id !== id) }) : add(id))} />
       </div>
 
       {!specs.length ? <div className="chart-empty">Agregá una serie o usá uno de los análisis armados.</div> : (
@@ -132,7 +137,7 @@ function Workbench({ variables, state, setState, version }: { variables: Variabl
                         <td><select aria-label="Eje" value={spec.axis} onChange={e => patch(spec.key, { axis: e.target.value as Spec['axis'] })}>
                           <option value="left">Izquierdo</option><option value="right">Derecho</option>
                         </select></td>
-                        <td><button className="icon-button" aria-label={`Quitar ${v.descripcion}`} onClick={() => setState({ ...state, specs: specs.filter(s => s.key !== spec.key) })}><Trash2 size={13} /></button></td>
+                        <td><button className="icon-button" aria-label={`Quitar ${v.descripcion}`} onClick={() => update({ ...state, specs: specs.filter(s => s.key !== spec.key) })}><Trash2 size={13} /></button></td>
                       </tr>
                     );
                   })}
@@ -155,7 +160,7 @@ function Workbench({ variables, state, setState, version }: { variables: Variabl
                 </select>
               </label>
             </div>
-            <div className="filters"><RangeFilter range={range} onChange={r => setState({ ...state, range: r })} /></div>
+            <div className="filters"><RangeFilter range={range} onChange={r => update({ ...state, range: r })} /></div>
             {usesX13 && <X13Settings config={settings.x13} onChange={x13 => set({ x13 })} />}
           </div>
 

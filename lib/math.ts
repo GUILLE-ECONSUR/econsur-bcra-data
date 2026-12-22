@@ -119,12 +119,16 @@ export function cumulativeChange(s: Series) {
   });
 }
 
+/** En series mensuales o menos frecuentes la ventana es de calendario: si falta un período, no hay dato. */
 export function movingAverage(s: Series, window: number): Series {
-  let sum = 0;
+  const step = s.freq === 'D' ? 0 : s.freq === 'M' ? 1 : s.freq === 'Q' ? 3 : 12;
   return map(s, (p, i) => {
-    sum += p.v;
-    if (i >= window) sum -= s.points[i - window].v;
-    return i >= window - 1 ? sum / window : null;
+    if (i < window - 1) return null;
+    const { y, m } = parts(p.d);
+    if (step && s.points[i - window + 1].d !== monthEnd(y, m - step * (window - 1))) return null;
+    let sum = 0;
+    for (let k = i - window + 1; k <= i; k++) sum += s.points[k].v;
+    return sum / window;
   });
 }
 

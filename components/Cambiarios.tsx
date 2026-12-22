@@ -24,8 +24,10 @@ function transform(s: M.Series, calc: Calc, average: number): M.Series {
     const window = s.freq === 'M' ? 12 : s.freq === 'Q' ? 4 : 1;
     out = sum(M.movingAverage(s, window).points.map(p => ({ d: p.d, v: p.v * window })));
   } else if (calc === 'ytd') {
-    let year = 0, total = 0;
-    out = sum(s.points.map(p => { const y = M.parts(p.d).y; if (y !== year) { year = y; total = 0; } total += p.v; return { d: p.d, v: total }; }));
+    let year = 0, total = 0, count = 0;
+    const step = s.freq === 'Q' ? 3 : s.freq === 'A' ? 12 : 1;
+    // Si falta un período del año, el acumulado queda sin dato.
+    out = sum(s.points.flatMap(p => { const { y, m } = M.parts(p.d); if (y !== year) { year = y; total = 0; count = 0; } total += p.v; count++; return count === (m + 1) / step ? [{ d: p.d, v: total }] : []; }));
   } else if (calc === 'yoy') out = M.change(s, 'yoy');
   else if (calc === 'mom') out = M.change(s, 'mom');
   return average > 1 ? M.movingAverage(out, average) : out;
@@ -44,8 +46,8 @@ export default function Cambiarios({ version }: { version: number }) {
   const [parent, setParent] = useState('');
   const [shown, setShown] = useState(80);
 
-  const maestros = useAsync(`cambiarios-maestros:${version}`, () => loadMaestros());
-  const history = useAsync(`cambiarios:${view}:${version}`, () => loadHistory(view));
+  const maestros = useAsync('cambiarios-maestros', () => loadMaestros(), version);
+  const history = useAsync(`cambiarios:${view}`, () => loadHistory(view), version);
   const data: Data = history.data?.data ?? {};
   const failed = history.data?.failed ?? [];
   // Meses posteriores al último con datos que el BCRA no entregó (o entregó en cero): sirve para entender por qué falta el más reciente.
@@ -143,7 +145,7 @@ export default function Cambiarios({ version }: { version: number }) {
         {!!results.length && lastPeriod && (
           <div className="analysis-strip">
             <div><small>Último mes ({M.formatDate(lastDate!, 'M')})</small><strong>{fmt(lastValue(chosen[0]))} {UNIT}</strong></div>
-            <div><small>Variación interanual del mes</small><strong>{signed(M.change(seriesOf(data, chosen[0]), 'yoy').points.at(-1)?.v)}</strong></div>
+            <div><small>Variación interanual del mes</small><strong>{signed(M.change(seriesOf(data, chosen[0]), 'yoy').points.find(p => p.d === lastDate)?.v)}</strong></div>
             <div><small>Concepto</small><strong>{label(chosen[0])}</strong></div>
           </div>
         )}

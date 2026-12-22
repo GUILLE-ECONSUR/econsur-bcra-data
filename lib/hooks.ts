@@ -2,18 +2,18 @@
 import { useEffect, useState } from 'react';
 
 /** Ejecuta una carga asíncrona, cancelando la anterior cuando cambia `key`. */
-export function useAsync<T>(key: string, load: (signal: AbortSignal) => Promise<T>) {
+export function useAsync<T>(key: string, load: (signal: AbortSignal) => Promise<T>, version = 0) {
   const [state, setState] = useState<{ key: string; data?: T; error: string }>({ key: '', error: '' });
   useEffect(() => {
     if (!key) return;
     const controller = new AbortController();
     load(controller.signal)
       .then(data => { if (!controller.signal.aborted) setState({ key, data, error: '' }); })
-      .catch(e => { if (!controller.signal.aborted) setState({ key, error: e instanceof Error ? e.message : 'No se pudo consultar la API.' }); });
+      .catch(e => { if (!controller.signal.aborted) setState(old => ({ key, data: old.key === key ? old.data : undefined, error: e instanceof Error ? e.message : 'No se pudo consultar la API.' })); });
     return () => controller.abort();
     // `key` resume todas las dependencias de `load`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, version]);
   const current = state.key === key;
   return { data: current ? state.data : undefined, error: current ? state.error : '', loading: !!key && !current };
 }

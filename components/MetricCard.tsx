@@ -55,7 +55,7 @@ async function load(variable: Variable) {
 }
 
 export default function MetricCard({ card, variable, version }: { card: Card; variable: Variable; version: number }) {
-  const { data, error, loading } = useAsync(`card:${card.id}:${version}`, () => load(variable));
+  const { data, error, loading } = useAsync(`card:${card.id}`, () => load(variable), version);
   return (
     <article className="metric-card" title={variable.descripcion}>
       <div className="metric-top"><span>{card.title}</span><small>{data?.period}</small></div>
