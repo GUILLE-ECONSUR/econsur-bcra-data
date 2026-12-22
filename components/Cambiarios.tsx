@@ -1,4 +1,5 @@
 'use client';
+import { SECTORES } from '@/lib/sectores';
 import { useState } from 'react';
 import { Download, FileSpreadsheet, Info, Search } from 'lucide-react';
 import { align } from '@/lib/analysis';
@@ -53,7 +54,7 @@ export default function Cambiarios({ version }: { version: number }) {
   // Meses posteriores al último con datos que el BCRA no entregó (o entregó en cero): sirve para entender por qué falta el más reciente.
   const latest = Object.keys(data).sort().at(-1) ?? '';
   const pending = (history.data?.omitted ?? []).filter(o => o.p > latest).sort((a, b) => (a.p < b.p ? -1 : 1)).slice(0, 3);
-  const sectorNames = new Map((maestros.data?.sectors ?? []).map(s => [s.codigo, s.descripcion]));
+  const sectorNames = new Map([...SECTORES, ...(maestros.data?.sectors ?? []).map(s => [s.codigo, s.descripcion] as [number, string])]);
   const fromData = [...new Set(Object.values(data).flat().map(r => r.s).filter((s): s is number => s !== undefined))].sort((a, b) => a - b).map(c => ({ codigo: c, descripcion: sectorNames.get(c) ?? `Sector ${c}` }));
   const sectorList = view === 'sectores' ? (maestros.data?.sectors?.length ? maestros.data.sectors : fromData) : [];
   const activeSector = view === 'sectores' ? sector ?? sectorList[0]?.codigo : undefined;
