@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BarChart3, Database, ExternalLink, FlaskConical, GitCompareArrows, Info, PanelLeftClose, PanelLeftOpen, RefreshCw, Search } from 'lucide-react';
+import { BarChart3, Database, ExternalLink, FlaskConical, GitCompareArrows, Info, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import { clearCache, loadCatalog, search } from '@/lib/data';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import { FX_CATEGORY, normalize } from '@/lib/variables';
@@ -34,10 +34,18 @@ export default function Dashboard() {
   const [shown, setShown] = useState(PAGE);
   const [version, setVersion] = useState(0);
   const [hidden, setHidden] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const toggleCards = () => {
+    try { localStorage.setItem('series-bcra:tarjetas', collapsed ? 'visibles' : 'ocultas'); } catch {}
+    setCollapsed(!collapsed);
+  };
 
   const refresh = () => { clearCache(); setVersion(v => v + 1); };
   useEffect(() => {
-    try { setHidden(localStorage.getItem('series-bcra:menu') === 'oculto'); } catch {}
+    try {
+      setHidden(localStorage.getItem('series-bcra:menu') === 'oculto');
+      setCollapsed(localStorage.getItem('series-bcra:tarjetas') === 'ocultas');
+    } catch {}
     // Con la pestaña abierta, vuelve a consultar el BCRA cada hora.
     const timer = setInterval(refresh, 60 * 60 * 1000);
     return () => clearInterval(timer);
@@ -94,12 +102,15 @@ export default function Dashboard() {
           <>
             <div className="section-head">
               <div><h2>Últimos datos publicados</h2><p>Último dato disponible · variaciones calculadas por el tablero sobre las series del BCRA.</p></div>
-              <button className="refresh" onClick={refresh}><RefreshCw size={14} /> Actualizar</button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="refresh" onClick={toggleCards} aria-expanded={!collapsed}>{collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />} {collapsed ? 'Mostrar tarjetas' : 'Ocultar tarjetas'}</button>
+                <button className="refresh" onClick={refresh}><RefreshCw size={14} /> Actualizar</button>
+              </div>
             </div>
-            <div className="metrics-grid">{cards.map(card => {
+            {!collapsed && <div className="metrics-grid">{cards.map(card => {
               const v = variables.find(x => x.id === card.id);
               return v ? <MetricCard key={card.id} card={card} variable={v} version={version} /> : null;
-            })}</div>
+            })}</div>}
           </>
         )}
 
