@@ -34,8 +34,8 @@ export default function Explorer({ variable, version }: { variable: Variable; ve
   const settings: Settings = { frequency, method, base, x13: x13Config };
   const spec = newSpec(variable.id, { adjust, calc, average, x13: x13 || undefined });
 
-  const raw = useAsync(`raw:${variable.id}:${version}`, () => loadVariable(variable));
-  const result = useAsync(`explorer:${version}:${JSON.stringify([spec, settings])}`, () => buildSeries(variable, spec, settings));
+  const raw = useAsync(`raw:${variable.id}`, () => loadVariable(variable), version);
+  const result = useAsync(`explorer:${JSON.stringify([spec, settings])}`, () => buildSeries(variable, spec, settings), version);
   const methodology = useAsync(isCurrency(variable.id) ? '' : `method:${variable.id}`, () => cached<{ text: string }>(`/api/metodologia/${variable.id}`));
 
   const series = result.data?.series;
@@ -55,7 +55,8 @@ export default function Explorer({ variable, version }: { variable: Variable; ve
   const rows = ascending ? points : [...points].reverse();
   const original = new Map(source && series && source.freq === series.freq ? source.points.map(p => [p.d, p.v]) : []);
   const transformed = !!result.data && (result.data.label !== 'Nivel');
-  const pageRows = rows.slice(page * limit, (page + 1) * limit);
+  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / limit) - 1));
+  const pageRows = rows.slice(current * limit, (current + 1) * limit);
 
   const fields = ['fecha', `valor (${result.data?.unit ?? unit})`, ...(transformed && original.size ? [`original (${unit})`] : [])];
   const exportRows = points.map(p => ({ [fields[0]]: p.d, [fields[1]]: p.v, ...(fields[2] ? { [fields[2]]: original.get(p.d) ?? null } : {}) }));
@@ -143,11 +144,11 @@ export default function Explorer({ variable, version }: { variable: Variable; ve
         </table>
       </div>
       <div className="pagination">
-        <span>Mostrando {pageRows.length ? fmt(page * limit + 1) : 0}–{fmt(page * limit + pageRows.length)} de {fmt(points.length)}</span>
+        <span>Mostrando {pageRows.length ? fmt(current * limit + 1) : 0}–{fmt(current * limit + pageRows.length)} de {fmt(points.length)}</span>
         <div>
           <select aria-label="Filas por página" value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(0); }}>{[50, 100, 250].map(n => <option key={n} value={n}>{n} por página</option>)}</select>
-          <button disabled={page === 0} onClick={() => setPage(p => p - 1)}><ChevronLeft size={14} /> Anterior</button>
-          <button disabled={(page + 1) * limit >= points.length} onClick={() => setPage(p => p + 1)}>Siguiente <ChevronRight size={14} /></button>
+          <button disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft size={14} /> Anterior</button>
+          <button disabled={(current + 1) * limit >= points.length} onClick={() => setPage(current + 1)}>Siguiente <ChevronRight size={14} /></button>
         </div>
       </div>
     </div>

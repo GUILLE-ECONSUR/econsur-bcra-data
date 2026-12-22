@@ -57,7 +57,7 @@ function Factors({ view, variables, version }: Props & { view: keyof typeof FACT
   const { ids, total } = FACTORS[view];
   const names = new Map(variables.map(v => [v.id, v]));
   const since = [from, M.addMonths(new Date().toISOString().slice(0, 10), -15)].filter(Boolean).sort()[0];
-  const { data, error, loading } = useAsync(`factors:${view}:${version}:${since}`, () => Promise.all([total, ...ids].map(id => loadDaily(id, since))));
+  const { data, error, loading } = useAsync(`factors:${view}:${since}`, () => Promise.all([total, ...ids].map(id => loadDaily(id, since))), version);
 
   const last = data?.[0].at(-1)?.d;
   let start = '';
@@ -111,10 +111,10 @@ function Groups({ variables, version }: { variables: Variable[]; version: number
   const chosen = ids.map(id => comparable.find(v => v.id === id)).filter((v): v is Variable => !!v);
   const since = M.addMonths(new Date().toISOString().slice(0, 10), -18);
 
-  const { data, error, loading } = useAsync(chosen.length ? `groups:${version}:${ids.join()}:${real}` : '', async () => {
+  const { data, error, loading } = useAsync(chosen.length ? `groups:${ids.join()}:${real}` : '', async () => {
     const cer = real && chosen.some(isPesos) ? await loadDaily('30', since) : undefined;
     return Promise.all(chosen.map(async v => ({ v, rows: await loadRows(v.id, since), cer: cer && isPesos(v) ? cer : undefined })));
-  });
+  }, version);
 
   const series = data?.map(x => ({ ...x, s: M.makeSeries(x.v.periodicidad, x.rows) })).filter(x => x.s.points.length);
   // Fecha común: el último dato que tienen todas.
@@ -175,12 +175,12 @@ function Currencies({ version }: { version: number }) {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [top, setTop] = useState(true);
-  const { data, error, loading } = useAsync(`fx:${version}:${against}:${start}:${end}`, async () => {
+  const { data, error, loading } = useAsync(`fx:${against}:${start}:${end}`, async () => {
     const current = await cached<Quotes>(end ? `/api/cotizaciones?fecha=${end}` : '/api/cotizaciones');
     const before = against === 'custom' ? start || M.addMonths(current.date, -1)
       : against === 'dic' ? `${M.parts(current.date).y - 1}-12-31` : M.addMonths(current.date, -Number(against));
     return { current, previous: await cached<Quotes>(`/api/cotizaciones?fecha=${before}`) };
-  });
+  }, version);
 
   // Se excluyen el peso, el dólar de referencia duplicado y las monedas sin cotización.
   const previous = new Map(data?.previous.quotes.map(q => [q.code, q.value]));

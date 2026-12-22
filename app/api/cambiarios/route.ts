@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { BcraError, bcraGet, INDICADORES } from '@/lib/bcra-server';
-import { fail, handle, json } from '@/lib/api';
+import { fail, handle, json, badParams, limited } from '@/lib/api';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -32,6 +32,9 @@ const months = (from: string, to: string) => {
 
 /** Datos de un tramo de meses (hasta 24). Los meses sin publicar se omiten. */
 export async function GET(req: NextRequest) {
+  if (badParams(req, ['vista', 'desde', 'hasta'])) return fail(400, 'Parámetros no válidos.');
+  if (limited(req, 'cambiarios', 150)) return fail(429, 'Demasiadas consultas. Esperá un minuto.');
+  const deadline = Date.now() + 50000;
   const view = req.nextUrl.searchParams.get('vista') ?? '';
   const from = req.nextUrl.searchParams.get('desde') ?? '';
   const to = req.nextUrl.searchParams.get('hasta') ?? from;
@@ -48,7 +51,7 @@ export async function GET(req: NextRequest) {
     for (let i = 0; i < list.length; i += 4) {
       await Promise.all(list.slice(i, i + 4).map(async period => {
         try {
-          const response = await bcraGet(`${INDICADORES}/${PATHS[view]}`, { periodo: period }, 2);
+          const response = await bcraGet(`${INDICADORES}/${PATHS[view]}`, { periodo: period }, 2, deadline);
           const rows: Row[] = [];
           if (view === 'sectores') for (const block of Array.isArray(response) ? response : [response]) flatten(block?.Sectores ?? block?.sectores, null, rows, SCALE[view]);
           else flatten(response?.rubros, null, rows, SCALE[view]);

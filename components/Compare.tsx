@@ -17,8 +17,8 @@ export default function Compare({ variables, version }: { variables: Variable[];
   const comparable = variables.filter(v => ['stock', 'price'].includes(kindOf(v)));
   const chosen = ids.map(id => comparable.find(v => v.id === id)).filter((v): v is Variable => !!v);
 
-  const { data, error, loading } = useAsync(chosen.length > 1 ? `compare:${version}:${ids.join()}:${real}` : '', () =>
-    Promise.all(chosen.map(v => buildSeries(v, newSpec(v.id, { adjust: real ? 'cer' : 'none' }), { frequency: '', method: '', base: '' }))));
+  const { data, error, loading } = useAsync(chosen.length > 1 ? `compare:${ids.join()}:${real}` : '', () =>
+    Promise.all(chosen.map(v => buildSeries(v, newSpec(v.id, { adjust: real ? 'cer' : 'none' }), { frequency: '', method: '', base: '' }))), version);
 
   // Base común: el primer dato del rango (o la fecha elegida) para todas las series.
   const lastDate = data?.map(r => r.series.points.at(-1)!.d).sort()[0];

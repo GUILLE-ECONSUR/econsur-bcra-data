@@ -51,3 +51,8 @@ close(M.movingAverage(nominal, 2).points[0].v, 1050);
 close(M.rebase(nominal, '2026-01-01').series.points[1].v, 110);
 assert.equal(M.contiguousTail({ freq: 'M', points: [{ d: '2025-01-31', v: 1 }, { d: '2025-03-31', v: 1 }, { d: '2025-04-30', v: 1 }] }).points.length, 2);
 console.log('Cálculos: todas las pruebas pasaron.');
+
+// Un mes faltante no puede estirar la ventana móvil.
+const gap = { freq: 'M', points: [0, 1, 3, 4, 5].map(m => ({ d: M.monthEnd(2025, m), v: 10 })) };
+assert.deepEqual(M.movingAverage(gap, 3).points.map(p => p.d), [M.monthEnd(2025, 5)]);
+console.log('Ventanas con huecos: correctas.');

@@ -17,10 +17,10 @@ export class BcraError extends Error {
 const CHAIN_ERRORS = ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'UNABLE_TO_GET_ISSUER_CERT'];
 let extraCa: string[] | undefined;
 
-function download(url: URL, ca?: string[]): Promise<{ status: number; body: string }> {
+function download(url: URL, deadline: number, ca?: string[]): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'http:' ? http : https;
-    const request = lib.get(url, { headers: { Accept: 'application/json', 'Accept-Language': 'es-AR' }, ...(ca ? { ca } : {}) }, response => {
+    const request = lib.get(url, { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())), headers: { Accept: 'application/json', 'Accept-Language': 'es-AR' }, ...(ca ? { ca } : {}) }, response => {
       const chunks: Buffer[] = [];
       response.on('data', c => chunks.push(c));
       response.on('end', () => resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
@@ -35,25 +35,25 @@ function download(url: URL, ca?: string[]): Promise<{ status: number; body: stri
  * La API del BCRA puede entregar la cadena de certificados incompleta. La verificación
  * nunca se desactiva: se agrega el certificado intermedio, previa comprobación.
  */
-async function secureGet(url: URL) {
+async function secureGet(url: URL, deadline: number) {
   const bundle = process.env.BCRA_CA_BUNDLE;
   if (bundle) extraCa ??= [readFileSync(bundle, 'utf8')];
   try {
-    return await download(url, extraCa);
+    return await download(url, deadline, extraCa);
   } catch (error) {
     if (!CHAIN_ERRORS.includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
     extraCa = await certificateChain(url.hostname, Number(url.port || 443));
-    return download(url, extraCa);
+    return download(url, deadline, extraCa);
   }
 }
 
-export async function bcraGet(url: string, params: Record<string, string | number> = {}, retries = 2): Promise<any> {
+export async function bcraGet(url: string, params: Record<string, string | number> = {}, retries = 2, deadline = Date.now() + 45_000): Promise<any> {
   const target = new URL(url);
   for (const [k, v] of Object.entries(params)) target.searchParams.set(k, String(v));
   let last = '';
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  for (let attempt = 0; attempt <= retries && Date.now() < deadline; attempt++) {
     try {
-      const { status, body } = await secureGet(target);
+      const { status, body } = await secureGet(target, deadline);
       let json: any = null;
       try { json = JSON.parse(body); } catch {}
       if (status === 200 && json) return json;
@@ -67,7 +67,7 @@ export async function bcraGet(url: string, params: Record<string, string | numbe
         ? `Falló la verificación del certificado de la API del BCRA (${code}).`
         : `No se pudo conectar con la API del BCRA (${code || (error as Error).message}).`;
     }
-    if (attempt < retries) await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+    if (attempt < retries && Date.now() + 1000 * (attempt + 1) < deadline) await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
   }
-  throw new BcraError(last);
+  throw new BcraError(last || 'Se agotó el tiempo de espera de la API del BCRA.', last ? 502 : 504);
 }

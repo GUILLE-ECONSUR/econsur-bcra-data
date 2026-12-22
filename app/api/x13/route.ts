@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { limited } from '@/lib/api';
 import { runX13, X13Error } from '@/lib/x13';
 import { X13_OPTIONS, type X13Request } from '@/lib/x13-config';
 
@@ -25,6 +26,7 @@ function parse(body: any): X13Request | null {
 }
 
 export async function POST(req: NextRequest) {
+  if (limited(req, 'x13', 60)) return fail(429, 'Demasiadas consultas. Esperá un minuto.');
   const text = await req.text();
   if (text.length > 40_000) return fail(413, 'La serie es demasiado larga.');
   let request: X13Request | null = null;
